@@ -1,0 +1,12 @@
+# 載せる物だけを許す
+*
+!.gitignore
+!.nojekyll
+!index.html
+!js/
+!js/*.js
+!moji.woff
+!OFL.txt
+!icon.png
+!ver.txt
+!app.webmanifest

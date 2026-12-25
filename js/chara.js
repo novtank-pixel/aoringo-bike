@@ -1,0 +1,101 @@
+// 7人のりんごの立体と自転車。右＝+x、上＝+y、進む向き＝−z
+import { THREE, V, U, Kit, M, mat, between, tex, rim, rgb } from './gfx.js';
+import { clamp, damp, lerp, TAU } from './util.js';
+export const LOOK = [
+  { name: 'もとーきぃ', skin: ['#d8ff9a', '#8fdc4c', '#4f9f2a'], scarf: '#ff5f82', shirt: '#fff6df', pants: '#4c4090', shoe: '#3a2f6b', bike: '#ff5f82', col: '#b8f27a', deep: '#1f5f1c' },
+  { name: 'りょーちゃん', skin: ['#ffc2a8', '#ff6a58', '#c93a30'], scarf: '#7cc9ff', shirt: '#fff6df', pants: '#3a6fb0', shoe: '#3a2f6b', bike: '#5cbcff', col: '#ffb09c', deep: '#7a1508' },
+  { name: 'みにぃ', skin: ['#ffe4f0', '#ffa3c8', '#e06aa0'], scarf: '#ffe27a', shirt: '#fff3d6', pants: '#ff3f50', shoe: '#f6c531', bike: '#ffd23c', col: '#ffc4e2', deep: '#a02a78' },
+  { name: 'ひろぱ', skin: ['#d6fff2', '#4fcdb2', '#1f8a78'], scarf: '#ff9a3d', shirt: '#fff6df', pants: '#2b2358', shoe: '#2b2358', bike: '#ff8a2c', col: '#8ff0da', deep: '#0f5a4e' },
+  { name: 'みっきぃ', skin: ['#ff9d8a', '#dc2c30', '#961824'], scarf: null, shirt: '#2a2458', pants: '#2a2458', shoe: '#f6c531', bike: '#8f78f0', col: '#ffb0a0', deep: '#7a1020' },
+  { name: 'どなるどぅ', skin: ['#fffbd8', '#ffd84f', '#d89a20'], scarf: '#ff5a5a', shirt: '#4f93e6', pants: '#3568b8', shoe: '#ff9a3d', bike: '#4f93e6', col: '#ffe9a0', deep: '#6b4300' },
+  { name: 'べいまっくすー', skin: ['#ffffff', '#eef1fa', '#b9c3dd'], scarf: null, shirt: '#ffffff', pants: '#dfe4f2', shoe: '#aab4cf', bike: '#ff7a96', col: '#ffffff', deep: '#3d4a72' },
+];
+export const NARABI = [0, 1, 3, 4, 2, 5, 6];
+// ---------- 顔（4×2コマ：ふつう・まばたき・にこ・おどろき・ぐるぐる・星・むっ・なき） ----------
+export const EYE = { n: 0, blink: 1, joy: 2, wow: 3, dizzy: 4, star: 5, angry: 6, cry: 7 };
+function faceTex(i) {
+  const S = 192; return tex(S * 4, S * 2, (c) => {
+    for (let k = 0; k < 8; k++) {
+      c.save(); c.translate((k % 4) * S + S / 2, Math.floor(k / 4) * S + S / 2); c.beginPath(); c.rect(-S / 2, -S / 2, S, S); c.clip(); c.scale(S / 76, S / 76); const dark = '#26203f', oval = (x, y, a, b, r = 0) => { c.beginPath(); c.ellipse(x, y, a, b, r, 0, TAU); c.fill(); };
+      c.fillStyle = i === 6 ? 'rgba(255,140,165,.55)' : 'rgba(255,80,120,.48)'; oval(-22, 8, 6.4, 4.2); oval(22, 8, 6.4, 4.2); c.strokeStyle = dark; c.lineCap = 'round'; c.lineWidth = 3.4;
+      for (const s of [-1, 1]) {
+        const x = s * 12.5, y = -3; if (k === 1) { c.beginPath(); c.moveTo(x - 5, y + 1); c.lineTo(x + 5, y + 1); c.stroke(); } else if (k === 2 || (k === 0 && i === 1)) { c.beginPath(); c.arc(x, y + 4, 6.2, Math.PI * 1.1, Math.PI * 1.9); c.stroke(); } else if (k === 7) { c.beginPath(); c.arc(x, y - 2, 6, 0.15, Math.PI - 0.15); c.stroke(); c.fillStyle = 'rgba(150,215,255,.95)'; oval(x + s * 6, y + 11, 3, 4.8); }
+        else if (k === 4) { c.lineWidth = 2.2; c.beginPath(); for (let a = 0; a < 12; a += 0.4) c.lineTo(x + Math.cos(a * s) * a * 0.66, y + Math.sin(a * s) * a * 0.66); c.stroke(); c.lineWidth = 3.4; } else if (k === 5) { c.fillStyle = '#ffc21a'; c.beginPath(); for (let j = 0; j < 10; j++) { const a = -Math.PI / 2 + (j * Math.PI) / 5, q = j % 2 ? 4.4 : 9.6; c.lineTo(x + Math.cos(a) * q, y + Math.sin(a) * q); } c.fill(); c.fillStyle = '#fff'; oval(x - 2, y - 2, 1.7, 1.7); }
+        else { const b = k === 3 ? 1.28 : 1; c.fillStyle = dark; oval(x, y, 5.2 * b, 8 * b); c.fillStyle = '#fff'; oval(x - 1.7, y - 3.2 * b, 2.3 * b, 2.5 * b); oval(x + 1.8, y + 3, 1.1, 1.1); if (i === 2) { c.lineWidth = 2; for (const d of [0, 1]) { c.beginPath(); c.moveTo(x + s * (3.5 + d), y - 6 + d * 3); c.lineTo(x + s * (8.5 + d), y - 10 + d * 4); c.stroke(); } c.lineWidth = 3.4; } }
+        if (i === 5 || k === 6) { c.lineWidth = 3.8; c.beginPath(); c.moveTo(x - s * 7, y - 10.5); c.lineTo(x + s * 6.5, y - 15); c.stroke(); c.lineWidth = 3.4; }
+      }
+      c.beginPath(); if (k === 3 || k === 4) { c.fillStyle = '#7a1c30'; oval(0, 13, 4.6, 6); } else if (k === 2 || k === 5) { c.fillStyle = '#7a1c30'; c.beginPath(); c.moveTo(-8.5, 7); c.quadraticCurveTo(0, 24, 8.5, 7); c.quadraticCurveTo(0, 9.5, -8.5, 7); c.fill(); c.fillStyle = '#ff7a8c'; oval(0, 13.4, 4, 2.6); } else if (k === 7 || (k === 6)) { c.arc(0, 15, 5, Math.PI * 1.15, Math.PI * 1.85); c.stroke(); } else { c.arc(0, 5, 6.4, 0.35, Math.PI - 0.35); c.stroke(); } c.restore();
+    }
+  });
+}
+// りんごの頭（半径およそ1）
+function appleGeo(n = 28) { const g = new THREE.SphereGeometry(1, n, Math.round(n * 0.75)), P = g.attributes.position; for (let i = 0; i < P.count; i++) { let x = P.getX(i), y = P.getY(i), z = P.getZ(i); const r = Math.hypot(x, z), w = 1 + 0.065 * Math.sin((y + 0.30) * 2.0); y = y * 0.95 - 0.34 * Math.exp(-((r / 0.34) ** 2)) * (y > 0 ? 1 : 0) + 0.13 * Math.exp(-((r / 0.3) ** 2)) * (y < 0 ? 1 : 0); P.setXYZ(i, x * w, y, z * w); } g.computeVertexNormals(); return g; }
+export const APPLE = appleGeo(), APPLE_S = appleGeo(12);
+const shade = (L) => { const a = L.skin.map((c) => rgb(c)); return (x, y, z) => { const t = clamp(y * 0.55 + 0.5 - x * 0.12, 0, 1), u = t < 0.55 ? t / 0.55 : (t - 0.55) / 0.45, A = t < 0.55 ? a[2] : a[1], B = t < 0.55 ? a[1] : a[0]; return [0, 1, 2].map((i) => lerp(A[i], B[i], u * (t < 0.55 ? 1 : 0.55))); }; };
+const box = (w, h, d) => new THREE.BoxGeometry(w, h, d), ball = (r, n = 14) => new THREE.SphereGeometry(r, n, Math.round(n * 0.7));
+const leafGeo = (() => { const s = new THREE.Shape(); s.moveTo(0, 0); s.quadraticCurveTo(0.16, 0.26, 0.5, 0.1); s.quadraticCurveTo(0.28, -0.2, 0, 0); const g = new THREE.ExtrudeGeometry(s, { depth: 0.03, bevelEnabled: true, bevelSize: 0.015, bevelThickness: 0.015, bevelSegments: 1, curveSegments: 8 }); return g; })();
+const HR = 0.47;                                     // 頭の半径
+function headKit(i) {
+  const L = LOOK[i], k = new Kit(); k.add(APPLE, shade(L), mat(0, 0, 0, 0, 0, 0, HR * (i === 6 ? 1.06 : 1), HR, HR)); k.add(between(V(0, HR * 0.52, 0), V(0.05, HR * 1.16, 0.02), 0.032, 0.026), '#6b4a2b');
+  if (i !== 2) k.add(leafGeo, (x) => { const a = rgb('#2f9a45'), b = rgb('#9bea86'), u = clamp(x * 2, 0, 1); return a.map((v, j) => lerp(v, b[j], u)); }, mat(0.04, HR * 1.02, 0.01, 0.25, -0.5, 0.45, 0.92));
+  if (i === 2) { for (const s of [-1, 1]) { const g = ball(0.3, 18); k.add(g, '#ff4356', mat(s * 0.3, HR * 0.98 + 0.07, 0.03, 0, 0, s * 0.35, 1.05, 0.82, 0.5)); for (const [x, y] of [[0.22, 0.10], [0.36, 0.20], [0.40, 0.02], [0.28, -0.04]]) for (const z of [-1, 1]) k.add(ball(0.045, 8), '#fff', mat(s * x, HR * 0.98 + 0.05 + y * 0.9, 0.03 + z * 0.135, 0, 0, 0, 1, 1, 0.5)); } k.add(ball(0.11, 12), '#e8343f', mat(0, HR * 0.98 + 0.05, 0.03, 0, 0, 0, 1, 1.1, 1)); }
+  if (i === 4) { const m = mat(-0.12, HR * 0.93, 0.02, 0.06, 0, 0.24); const A = (g, c, y) => k.add(g.translate(0, y, 0), c, m); A(new THREE.CylinderGeometry(0.37, 0.37, 0.035, 24), '#6a5ac8', 0); A(new THREE.CylinderGeometry(0.23, 0.215, 0.36, 24), '#6a5ac8', 0.19); A(new THREE.CylinderGeometry(0.224, 0.222, 0.08, 24), '#ffe27a', 0.06); }
+  if (i === 5) { const m = mat(0, HR * 0.70, 0.02, 0.1, 0, -0.06); const A = (g, c, y) => k.add(g.translate(0, y, 0), c, m); A(new THREE.CylinderGeometry(0.62, 0.64, 0.035, 28), '#f1cf86', 0); A(ball(0.33, 20).scale(1, 0.8, 1), '#e8c26c', 0.03); A(new THREE.CylinderGeometry(0.336, 0.342, 0.08, 24), '#3f7fd0', 0.07); }
+  return k;
+}
+function bodyKit(i) {                                // おしりの位置が原点。前かがみは呼ぶ側で
+  const L = LOOK[i], k = new Kit(), w = i === 6 ? 1.35 : 1; k.add(new THREE.CapsuleGeometry(0.185 * w, 0.24, 6, 16), L.shirt, mat(0, 0.2, 0, 0, 0, 0, 1, 1, 0.92)); k.add(ball(0.2 * w, 16), L.pants, mat(0, 0.03, 0.01, 0, 0, 0, 1, 0.75, 1));
+  if (i === 2) { k.add(new THREE.CylinderGeometry(0.18, 0.36, 0.2, 20, 1, true), '#ff3f50', mat(0, 0.02, 0)); for (let j = 0; j < 9; j++) { const a = (j / 9) * TAU; k.add(ball(0.035, 8), '#fff', mat(Math.cos(a) * 0.29, -0.01, Math.sin(a) * 0.29)); } }
+  if (L.scarf) k.add(new THREE.TorusGeometry(0.17, 0.062, 8, 20), L.scarf, mat(0, 0.43, 0, Math.PI / 2 + 0.1));
+  if (i === 3) { k.add(ball(0.2, 14), '#e8742c', mat(0.03, 0.12, 0.24, 0, 0, 0.5, 1.05, 1.15, 0.32)); k.add(ball(0.15, 14), '#e8742c', mat(-0.06, 0.32, 0.24, 0, 0, 0.5, 1, 1, 0.32)); k.add(box(0.06, 0.5, 0.04), '#7a3f1c', mat(-0.2, 0.62, 0.24, 0, 0, 0.5)); k.add(box(0.11, 0.13, 0.05), '#5a2c12', mat(-0.33, 0.86, 0.24, 0, 0, 0.5)); }
+  if (i === 4) { for (const s of [-1, 1]) k.add(new THREE.ConeGeometry(0.075, 0.13, 4), '#ffe27a', mat(s * 0.07, 0.4, -0.18, 0, 0, (s * Math.PI) / 2)); const c = new THREE.CylinderGeometry(0.13, 0.36, 0.62, 14, 1, true, -1.25, 2.5); k.add(c, '#8f78f0', mat(0, 0.14, 0.05)); }
+  if (i === 6) { const s = new THREE.Shape(); s.moveTo(0, -0.07); s.bezierCurveTo(-0.13, 0.02, -0.06, 0.12, 0, 0.05); s.bezierCurveTo(0.06, 0.12, 0.13, 0.02, 0, -0.07); k.add(new THREE.ExtrudeGeometry(s, { depth: 0.02, bevelEnabled: false }), '#ff7a96', mat(0.06, 0.3, 0.215)); k.add(new THREE.ExtrudeGeometry(s, { depth: 0.02, bevelEnabled: false }), '#ff7a96', mat(-0.08, 0.3, -0.24)); }
+  if (i === 0 || i === 1 || i === 5) { const st = new THREE.Shape(); for (let j = 0; j < 10; j++) { const a = Math.PI / 2 + (j * Math.PI) / 5, r = j % 2 ? 0.045 : 0.1; st[j ? 'lineTo' : 'moveTo'](Math.cos(a) * r, Math.sin(a) * r); } k.add(new THREE.ExtrudeGeometry(st, { depth: 0.015, bevelEnabled: false }), i === 1 ? '#ff7a6b' : i === 5 ? '#ffe27a' : '#ffb52e', mat(0, 0.24, 0.165)); }
+  return k;
+}
+const WR = 0.36, HUB = [V(0, WR, 0.56), V(0, WR, -0.58)], BB = V(0, 0.42, 0.06), SEAT = V(0, 0.93, 0.27), HEAD = V(0, 0.95, -0.38), BAR = V(0, 1.08, -0.42);
+function frameKit(L) {
+  const k = new Kit(), c = L.bike, t = (a, b, r, q = c) => k.add(between(a, b, r, r, 7), q); t(BB, SEAT, 0.034); t(BB, V(0, 0.78, -0.42), 0.045); t(V(0, 0.80, 0.22), HEAD, 0.036); for (const s of [-1, 1]) { t(V(s * 0.05, 0.42, 0.08), V(s * 0.07, WR, 0.56), 0.02); t(V(s * 0.04, 0.80, 0.22), V(s * 0.07, WR, 0.56), 0.018); t(V(s * 0.055, 0.74, -0.44), V(s * 0.06, WR, -0.58), 0.028, '#eef1ff'); t(V(s * 0.05, 1.08, -0.42), V(s * 0.27, 1.12, -0.38), 0.022, '#2a2550'); t(V(s * 0.24, 1.115, -0.385), V(s * 0.33, 1.13, -0.36), 0.032, c); } t(V(0, 0.74, -0.44), BAR, 0.034, '#eef1ff'); k.add(new THREE.CapsuleGeometry(0.065, 0.16, 4, 10), '#2a2550', mat(0, 0.98, 0.29, Math.PI / 2, 0, 0, 1.3, 1, 0.6)); k.add(ball(0.06, 10), '#fff3c0', mat(0, 1.0, -0.5), 2.4); k.add(ball(0.04, 8), '#ff4060', mat(0, 0.86, 0.36), 1.8); return k;
+}
+function wheelKit(L) { const k = new Kit(); k.add(new THREE.TorusGeometry(WR - 0.045, 0.052, 8, 26), '#2a2648', mat(0, 0, 0, 0, Math.PI / 2)); k.add(new THREE.TorusGeometry(WR - 0.10, 0.018, 6, 26), L.bike, mat(0, 0, 0, 0, Math.PI / 2), 1.25); for (let i = 0; i < 6; i++) { const a = (i / 6) * TAU; k.add(between(V(0, 0, 0), V(0, Math.cos(a) * (WR - 0.1), Math.sin(a) * (WR - 0.1)), 0.008, 0.008, 4, false), '#dfe4ff'); } k.add(new THREE.CylinderGeometry(0.04, 0.04, 0.1, 10), '#eef1ff', mat(0, 0, 0, 0, 0, Math.PI / 2)); return k; }
+function limb(r0, r1) { return between(V(0, 0, 0), V(0, 1, 0), r0, r1, 10); }
+const bank = new Map();
+function parts(i) {                                  // 同じキャラの形は使い回す
+  if (bank.has(i)) return bank.get(i); const L = LOOK[i], G = (k) => [k.geo(0), k.geo(1)], one = (g, c) => { const k = new Kit(); k.add(g, c); return k.geo(0); };
+  const shin = new Kit(); shin.add(limb(0.062, 0.05), i === 2 ? '#fff3d6' : i === 6 ? '#ffffff' : L.pants); shin.add(ball(0.1, 12), L.shoe, mat(0, 1.0, -0.06, 0, 0, 0, 0.75, 0.6, 1.3)); const arm = new Kit(); arm.add(limb(0.062, 0.056), i === 5 ? '#4f93e6' : L.shirt); arm.add(ball(0.085, 12), L.skin[1], mat(0, 1, 0));
+  const p = { head: G(headKit(i)), body: G(bodyKit(i)), frame: G(frameKit(L)), wheel: G(wheelKit(L)), thigh: one(limb(0.082, 0.064), i === 2 ? '#fff3d6' : L.pants), shin: shin.geo(0), arm: arm.geo(0), face: faceTex(i), dama: (() => { const k = new Kit(); k.add(APPLE, shade(L), mat(0, 1.5, 0, 0, 0, 0, 1.6)); k.add(between(V(0, 2.5, 0), V(0.1, 3.5, 0), 0.1, 0.07), '#6b4a2b'); k.add(leafGeo, '#6ccc5c', mat(0.1, 3.2, 0, 0.2, 0, 0.4, 2.2)); return k.geo(0); })() }; bank.set(i, p); return p;
+}
+const faceGeo = new THREE.SphereGeometry(1, 18, 14, Math.PI * 1.5 - 0.95, 1.9, Math.PI / 2 - 0.62, 1.32);
+{ const P = faceGeo.attributes.position, uv = faceGeo.attributes.uv; for (let i = 0; i < P.count; i++) { const y = P.getY(i), w = 1 + 0.065 * Math.sin((y + 0.30) * 2.0); P.setXYZ(i, P.getX(i) * w * 1.012, y * 0.96, P.getZ(i) * w * 1.012); uv.setX(i, uv.getX(i)); } }
+const shadowTex = tex(64, 64, (c) => { const g = c.createRadialGradient(32, 32, 4, 32, 32, 31); g.addColorStop(0, 'rgba(6,4,30,.62)'); g.addColorStop(1, 'rgba(6,4,30,0)'); c.fillStyle = g; c.fillRect(0, 0, 64, 64); });
+const shadowMat = new THREE.MeshBasicMaterial({ map: shadowTex, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 }), shadowGeo = new THREE.PlaneGeometry(1.5, 2.5).rotateX(-Math.PI / 2);
+const bubbleMat = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { uTime: U.uTime }, vertexShader: 'varying vec3 n,v; void main(){ n=normalize(normalMatrix*normal); vec4 p=modelViewMatrix*vec4(position,1.); v=normalize(-p.xyz); gl_Position=projectionMatrix*p; }', fragmentShader: 'varying vec3 n,v; uniform float uTime; void main(){ float f=1.-abs(dot(n,v)); vec3 c=.6+.5*cos(6.283*(f*1.2+vec3(0.,.33,.67)+uTime*.25)); gl_FragColor=vec4(c*1.3,.04+.70*pow(max(f,0.),2.6)); }' });
+const Q = new THREE.Quaternion(), Y = V(0, 1, 0), a = V(), b = V(), d = V();
+function aim(m, p, q, len) { d.copy(q).sub(p); const l = d.length(); m.position.copy(p); m.quaternion.copy(Q.setFromUnitVectors(Y, d.multiplyScalar(1 / l))); m.scale.set(1, len || l, 1); }
+
+export class Rider {
+  constructor(i) {
+    const P = parts(i), g = this.g = new THREE.Group(); this.i = i; this.mt = rim(new THREE.MeshPhongMaterial({ vertexColors: true, shininess: 46, specular: 0x5a5a72 }), 1); this.root = new THREE.Group(); g.add(this.root);
+    const put = (parent, geo, side) => { const o = new THREE.Group(); if (geo[0]) o.add(new THREE.Mesh(geo[0], side || this.mt)); if (geo[1]) o.add(new THREE.Mesh(geo[1], M.glow)); parent.add(o); return o; }, one = (geo) => { const m = new THREE.Mesh(geo, this.mt); this.root.add(m); return m; };
+    put(this.root, P.frame); this.w = HUB.map((h) => { const o = put(this.root, P.wheel); o.position.copy(h); return o; }); this.mt2 = i === 2 || i === 4 ? (() => { const m = this.mt.clone(); m.side = THREE.DoubleSide; return rim(m, 1); })() : this.mt; this.body = put(this.root, P.body, this.mt2); this.legs = [-1, 1].map(() => [one(P.thigh), one(P.shin)]); this.arms = [-1, 1].map(() => one(P.arm));
+    this.head = put(this.root, P.head); this.ft = P.face.clone(); this.ft.repeat.set(0.25, 0.5); this.face = new THREE.Mesh(faceGeo, new THREE.MeshLambertMaterial({ map: this.ft, transparent: true, depthWrite: false, emissive: 0xffffff, emissiveMap: this.ft, emissiveIntensity: 0.25 })); this.face.scale.set(HR * (i === 6 ? 1.06 : 1), HR, HR); this.face.renderOrder = 1; this.head.add(this.face); this.crank = 0; this.roll = 0; this.t = Math.random() * 9; this.lean = 0; this.yaw = 0; this.pit = 0; this.cheer = 0; this.exp = -1; this.boostT = 0; this.sq = 0;
+    if (LOOK[i].scarf) { const n = 7, ge = new THREE.BufferGeometry(); ge.setAttribute('position', new THREE.Float32BufferAttribute(new Float32Array(n * 6), 3)); ge.setAttribute('normal', new THREE.Float32BufferAttribute(new Float32Array(n * 6).fill(0).map((_, j) => (j % 3 === 1 ? 1 : 0)), 3)); const ix = []; for (let j = 0; j < n - 1; j++) ix.push(j * 2, j * 2 + 1, j * 2 + 2, j * 2 + 1, j * 2 + 3, j * 2 + 2); ge.setIndex(ix); ge.boundingSphere = new THREE.Sphere(V(0, 1.4, 0.6), 2); this.scarf = new THREE.Mesh(ge, new THREE.MeshLambertMaterial({ color: LOOK[i].scarf, side: THREE.DoubleSide, emissive: LOOK[i].scarf, emissiveIntensity: 0.15 })); this.root.add(this.scarf); }
+    this.sh = new THREE.Mesh(shadowGeo, shadowMat); this.sh.renderOrder = 1; g.add(this.sh); this.bub = new THREE.Mesh(new THREE.SphereGeometry(1.45, 28, 20), bubbleMat); this.bub.position.y = 1.05; this.bub.renderOrder = 4; this.bub.visible = false; g.add(this.bub); this.dama = new THREE.Mesh(P.dama, this.mt); const dg = this.dg = new THREE.Group(); dg.position.y = 1.5; this.dama.position.y = -1.5; dg.add(this.dama); dg.visible = false; g.add(dg); this.face_('n');
+  }
+  face_(k) { const e = EYE[k]; if (e === this.exp) return; this.exp = e; this.ft.offset.set((e % 4) / 4, e < 4 ? 0.5 : 0); }
+  // 見た目を動かす。p={v,st,drift,air,h,spin,spinDir,trick,boost,flags…}
+  pose(dt, p) {
+    this.t += dt; const v = p.v || 0, t = this.t, r = this.root; this.roll -= (v * dt) / WR; this.crank -= dt * clamp(v * 0.55, 0, 13) * (p.air ? 0.2 : 1); this.w[0].rotation.x = this.w[1].rotation.x = this.roll;
+    this.lean = damp(this.lean, p.drift ? -p.drift * 0.42 : -(p.st || 0) * 0.34, 9, dt); this.yaw = damp(this.yaw, p.drift ? -p.drift * 0.42 : -(p.st || 0) * 0.10, 8, dt); this.pit = damp(this.pit, p.boost > 0 ? 0.16 : p.air ? clamp((p.vy || 0) * 0.04, -0.3, 0.35) : 0, 8, dt); this.sq = damp(this.sq, p.squash || 0, 14, dt);
+    let ry = this.yaw, rx = this.pit; if (p.spin > 0) ry += p.spinDir * (1.15 - p.spin) / 1.15 * TAU * 2; if (p.trick > 0) { const u = 1 - p.trick / 0.62, e = u * u * (3 - 2 * u); [() => { ry += e * TAU; }, () => { rx -= e * TAU; }, () => { ry -= e * TAU; }, () => { rx += e * TAU; }][this.i % 4](); }
+    r.rotation.set(rx, ry, this.lean, 'YXZ'); r.position.y = rx > 0.5 || rx < -0.5 ? 0.9 * (1 - Math.cos(rx)) : 0; r.scale.set(1 + this.sq * 0.12, 1 - this.sq * 0.18, 1);
+    const ch = this.cheer = damp(this.cheer, p.cheer ? 1 : 0, 6, dt), bob = v > 1 ? Math.sin(this.crank * 2) * 0.018 : Math.sin(t * 2.2) * 0.012, lx = -0.34 - (p.boost > 0 ? 0.28 : 0) + ch * 0.3, hip = V(0, 0.99 + bob, 0.24); this.bx = damp(this.bx ?? lx, lx, 8, dt); this.body.position.copy(hip); this.body.rotation.set(this.bx, 0, 0);
+    const nk = V(0, 0.5, 0).applyEuler(this.body.rotation).add(hip); this.head.position.set(nk.x, nk.y + HR * 0.74 + (ch ? Math.abs(Math.sin(t * 7)) * 0.05 * ch : 0), nk.z - 0.05); this.head.rotation.set(-0.04 + (p.boost > 0 ? 0.1 : 0) + Math.sin(t * 2.1) * 0.02, clamp(-(p.st || 0) * 0.35 + (p.look || 0), -1, 1), (p.st || 0) * 0.1 + Math.sin(t * 1.7) * 0.03 + ch * Math.sin(t * 7) * 0.1);
+    for (let k = 0; k < 2; k++) { const s = k ? 1 : -1, c = this.crank + (k ? Math.PI : 0), hp = V(s * 0.115, hip.y - 0.03, hip.z), ft = V(s * 0.13, BB.y + Math.sin(c) * 0.15 + 0.05, BB.z + Math.cos(c) * 0.15), L = 0.335, D = ft.clone().sub(hp), l = Math.min(D.length(), L * 1.99), kn = hp.clone().addScaledVector(D, 0.5).add(V(s * 0.05, 0.10, -1).normalize().multiplyScalar(Math.sqrt(Math.max(0, L * L - (l * l) / 4)))); aim(this.legs[k][0], hp, kn); aim(this.legs[k][1], kn, ft);
+      const sd = V(s * (this.i === 6 ? 0.2 : 0.155), 0.39, 0).applyEuler(this.body.rotation).add(hip), hd = V(s * 0.27, 1.14, -0.37).lerp(V(s * (0.66 + 0.05 * Math.sin(t * 9 + k)), 1.74 + 0.09 * Math.sin(t * 9 + k * 2), -0.12), k || ch > 0.98 ? ch : ch * ch); aim(this.arms[k], sd, hd); }
+    if (this.scarf) { const A = this.scarf.geometry.attributes.position, w = 0.075, k = clamp(v / 22, 0.12, 1); for (let j = 0; j < 7; j++) { const f = j / 6, y = nk.y - 0.04 - (1 - k) * f * 0.36 + Math.sin(t * (6 + k * 7) - f * 5) * 0.09 * f, z = nk.z + 0.15 + f * (0.25 + 0.55 * k), x = 0.06 + Math.sin(t * (5 + k * 6) - f * 4 + 1) * 0.10 * f; A.setXYZ(j * 2, x - w, y + 0.03, z); A.setXYZ(j * 2 + 1, x + w, y - 0.03, z); } A.needsUpdate = true; }
+    this.sh.position.y = 0.03 - (p.h || 0); const q = clamp(1 - (p.h || 0) * 0.12, 0.3, 1); this.sh.scale.set(q, 1, q); this.bub.visible = p.awa > 0; if (p.awa > 0) this.bub.scale.setScalar(1 + Math.sin(t * 5) * 0.025); const big = p.dama > 0; this.root.visible = !big; this.dg.visible = big; if (big) this.dg.rotation.x -= (v * dt) / 1.5;
+    if (p.kin > 0) { this.mt.emissive.setHSL(0.12 + 0.04 * Math.sin(t * 9), 1, 0.30 + 0.12 * Math.sin(t * 16)); } else if (this.gold) this.mt.emissive.set(0); this.gold = p.kin > 0; if (this.mt2 !== this.mt) this.mt2.emissive.copy(this.mt.emissive);
+    const f = p.face || (p.spin > 0 ? 'dizzy' : p.fall > 0 ? 'cry' : p.honey > 0 ? 'cry' : p.kin > 0 ? 'star' : ch > 0.4 || p.boost > 0 || p.trick > 0 ? 'joy' : p.kumo > 0 ? 'angry' : (t % 3.4) < 0.13 ? 'blink' : 'n'); this.face_(f);
+  }
+}
