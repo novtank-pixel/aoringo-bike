@@ -12,7 +12,7 @@ import { Sound } from './sound.js';
 import { WORDS } from './words.js';
 import { Link } from './net.js';
 import { put, KINDS } from './icons.js';
-const VER = 2, GAS = 'https://script.google.com/macros/s/AKfycbydI5kz65zIeh0NsNcD-XQcrNLDbUn9wQ1uHm9NKosDsTZLspyaE7i-RxrlHf4pDQhA0Q/exec', LOCAL = ['127.0.0.1', 'localhost'].includes(location.hostname), API = LOCAL ? '/api' : GAS;
+const VER = 3, GAS = 'https://script.google.com/macros/s/AKfycbydI5kz65zIeh0NsNcD-XQcrNLDbUn9wQ1uHm9NKosDsTZLspyaE7i-RxrlHf4pDQhA0Q/exec', LOCAL = ['127.0.0.1', 'localhost'].includes(location.hostname), API = LOCAL ? '/api' : GAS;
 const $ = (i) => document.getElementById(i), el = (t, c, x) => { const e = document.createElement(t); if (c) e.className = c; if (x != null) e.textContent = x; return e; }, pick = (l) => l[(Math.random() * l.length) | 0], nap = (ms) => new Promise((r) => setTimeout(r, ms));
 const POINT = [10, 8, 6, 5, 3, 2, 1], KEYS = COURSES.map((c) => c.key);
 // ---------- おぼえておく物 ----------
@@ -171,7 +171,7 @@ function resume() { snd.low = 1; if (G.pause) { G.T0 += performance.now() - G.pa
 document.addEventListener('visibilitychange', () => { if (document.hidden) { if (G.mode === 'race' && L.solo && !G.pause && !G.race.mine.fin) menu(); } else { snd.start(); awake(); last = performance.now(); } }); let lock = null; async function awake() { try { if (navigator.wakeLock && !lock && G.mode !== 'title') { lock = await navigator.wakeLock.request('screen'); lock.addEventListener('release', () => { lock = null; }); } } catch (e) { lock = null; } }
 addEventListener('pointerup', () => snd.start(), { capture: true }); addEventListener('resize', resize);
 // 仲間のゲームへの入口
-for (const [d, n] of [['aoringo-hitofude', 'ひとふでナイト'], ['aoringo-tewake', 'てわけナイト'], ['aoringo-night-run', 'ナイトラン'], ['aoringo-jan', 'まーじゃんナイト']]) { const a = el('a', '', n); a.href = '../' + d + '/'; $('links').append(a); }
+for (const [d, n] of [['aoringo-hitofude', 'ひとふでナイト'], ['aoringo-tewake', 'てわけナイト'], ['aoringo-night-run', 'ナイトラン'], ['aoringo-jan', 'まーじゃんナイト'], ['aoringo-kakoi', 'かこいナイト']]) { const a = el('a', '', n); a.href = '../' + d + '/'; $('links').append(a); }
 // ---------- はじまり ----------
 async function boot() {
   const g = document.createElement('canvas').getContext('webgl2'); if (!g) { load(true, 'この機種では動きませんでした。', 0, '画面の表示に必要な機能がありません。'); return; } await Promise.race([document.fonts.load('800 20px "Kaisei Decol"', 'あダ').catch(() => {}), nap(3000)]); load(true, 'キャラを よんでいます…', 0.1); await nap(20); portraits(); resize(); title(); screen('title'); await demo(); requestAnimationFrame(frame); const h = /[#&?]r=([1-9]\d{3})/.exec(location.hash + location.search); if (h && API) { $('code').value = h[1]; history.replaceState(null, '', location.pathname); if (P.name) { screen('join'); enter(h[1]); } else { $('msg').textContent = `部屋 ${h[1]} にさそわれています。なまえを入れて「部屋にはいる」をおしてください。`; } }
