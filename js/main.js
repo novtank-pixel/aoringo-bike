@@ -12,7 +12,7 @@ import { Sound } from './sound.js';
 import { WORDS } from './words.js';
 import { Link } from './net.js';
 import { put, KINDS } from './icons.js';
-const VER = 1, GAS = 'https://script.google.com/macros/s/AKfycbydI5kz65zIeh0NsNcD-XQcrNLDbUn9wQ1uHm9NKosDsTZLspyaE7i-RxrlHf4pDQhA0Q/exec', LOCAL = ['127.0.0.1', 'localhost'].includes(location.hostname), API = LOCAL ? '/api' : GAS;
+const VER = 2, GAS = 'https://script.google.com/macros/s/AKfycbydI5kz65zIeh0NsNcD-XQcrNLDbUn9wQ1uHm9NKosDsTZLspyaE7i-RxrlHf4pDQhA0Q/exec', LOCAL = ['127.0.0.1', 'localhost'].includes(location.hostname), API = LOCAL ? '/api' : GAS;
 const $ = (i) => document.getElementById(i), el = (t, c, x) => { const e = document.createElement(t); if (c) e.className = c; if (x != null) e.textContent = x; return e; }, pick = (l) => l[(Math.random() * l.length) | 0], nap = (ms) => new Promise((r) => setTimeout(r, ms));
 const POINT = [10, 8, 6, 5, 3, 2, 1], KEYS = COURSES.map((c) => c.key);
 // ---------- おぼえておく物 ----------
