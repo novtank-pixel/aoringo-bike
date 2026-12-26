@@ -12,7 +12,7 @@ import { Sound } from './sound.js';
 import { WORDS } from './words.js';
 import { Link } from './net.js';
 import { put, KINDS } from './icons.js';
-const VER = 5, GAS = 'https://script.google.com/macros/s/AKfycbydI5kz65zIeh0NsNcD-XQcrNLDbUn9wQ1uHm9NKosDsTZLspyaE7i-RxrlHf4pDQhA0Q/exec', LOCAL = ['127.0.0.1', 'localhost'].includes(location.hostname), API = LOCAL ? '/api' : GAS;
+const VER = 6, GAS = 'https://script.google.com/macros/s/AKfycbydI5kz65zIeh0NsNcD-XQcrNLDbUn9wQ1uHm9NKosDsTZLspyaE7i-RxrlHf4pDQhA0Q/exec', LOCAL = ['127.0.0.1', 'localhost'].includes(location.hostname), API = LOCAL ? 'api' : GAS;
 const $ = (i) => document.getElementById(i), el = (t, c, x) => { const e = document.createElement(t); if (c) e.className = c; if (x != null) e.textContent = x; return e; }, pick = (l) => l[(Math.random() * l.length) | 0], nap = (ms) => new Promise((r) => setTimeout(r, ms));
 const POINT = [10, 8, 6, 5, 3, 2, 1], KEYS = COURSES.map((c) => c.key);
 // ---------- おぼえておく物 ----------
@@ -115,14 +115,14 @@ function recv(from, m) {
   const k = m[0]; if (k === 'L' && !link.host) { Object.assign(L, m[1]); L.solo = false; if (L.ver !== VER && !G.verN) { G.verN = 1; note('ゲームが新しくなっています。全員、画面を開きなおしてください。'); } if (G.mode === 'join' || G.mode === 'lobby') lobby(); else if (G.mode === 'race' && G.shownRes) result(true); return; } if (k === 'ME' && link.host) { seat(from, String(m[1] || 'ななし').slice(0, 8), m[2] | 0); share(); return; }
   if (k === 'GO' && !link.host) { begin(m[1]); return; } if (k === 'RD' && link.host) { G.ready && G.ready.add(from); return; } if (k === 'T0' && !link.host) { if (G.n === m[2]) { G.T0 = m[1]; G.go = true; } return; } if (k === 'BACK' && !link.host) { toLobby(); return; } if (G.race && G.net && G.mode === 'race') G.race.recv(from, m);
 }
-function leave(t) { link.close(); $('net').classList.remove('on'); G.net = false; L.solo = true; $('msg').textContent = t || ''; screen('title'); demo(); }
+function leave(t) { link.close(); $('res').classList.remove('on'); $('net').classList.remove('on'); G.net = false; L.solo = true; $('msg').textContent = t || ''; screen('title'); demo(); }
 // レースをはじめる（親）
 async function start() {
   if (G.busy) return; const S = L.seats, used = new Set(S.map((s) => s.char)), l = [...S.map((s) => ({ id: s.id, char: s.char, name: s.name, cpu: false })), ...NARABI.filter((c) => !used.has(c)).map((c) => ({ id: 'c' + c, char: c, name: LOOK[c].name, cpu: true }))]; for (let i = l.length - 1; i > 0; i--) { const j = (Math.random() * (i + 1)) | 0; [l[i], l[j]] = [l[j], l[i]]; }
   if (L.course === 3) { L.gp = (L.gp % 3) + 1; if (L.gp === 1) L.pts = {}; } else { L.gp = 0; } const o = { people: l, key: KEYS[L.gp ? L.gp - 1 : L.course], level: L.level, gp: L.gp, n: ++L.no, pts: L.pts }; L.racing = true; if (!L.solo) { share(); link.send(['GO', o]); } P.course = L.course; P.level = L.level; save(); G.ready = new Set(); await begin(o);
 }
 async function begin(o) {
-  G.busy = true; G.n = o.n; G.go = false; L.gp = o.gp; G.pts = { ...o.pts }; screen(''); $('res').classList.remove('on'); $('menu').classList.remove('on'); G.mode = 'load'; G.net = !L.solo; awake(); G.held = 1; await stage(o.key); if (G.n !== o.n) { G.held = 0; return; } const me = mineId(); setup(o.people, me, L.solo || link.host, o.level, L.solo ? null : link); link.busy = true; G.race.slow = !link.host && link.slowTo('0'); for (const b of G.race.bikes) b.slow = link.host && link.slowTo(b.id); if (!G.race.mine) { G.held = 0; G.busy = false; toLobby(); return; }
+  G.busy = true; G.n = o.n; G.go = false; L.gp = o.gp; G.pts = { ...o.pts }; if (window.AORINGO) window.AORINGO.close(); screen(''); $('res').classList.remove('on'); $('menu').classList.remove('on'); G.mode = 'load'; G.net = !L.solo; awake(); G.held = 1; await stage(o.key); if (G.n !== o.n) { G.held = 0; return; } const me = mineId(); setup(o.people, me, L.solo || link.host, o.level, L.solo ? null : link); link.busy = true; G.race.slow = !link.host && link.slowTo('0'); for (const b of G.race.bikes) b.slow = link.host && link.slowTo(b.id); if (!G.race.mine) { G.held = 0; G.busy = false; toLobby(); return; }
   G.intro = 9; if (L.solo) G.T0 = performance.now() + G.intro * 1000; else if (link.host) { const t = performance.now(); load(true, 'みんなの じゅんびを まっています…', 0.95); while (performance.now() - t < 14000 && L.seats.some((s) => s.id !== '0' && !G.ready.has(s.id))) await nap(80); G.T0 = link.clock() + G.intro * 1000 + 400; link.send(['T0', G.T0, o.n]); } else { link.send(['RD']); load(true, 'みんなの じゅんびを まっています…', 0.95); const t = performance.now(); while (!G.go && performance.now() - t < 26000) { await nap(50); if (G.n !== o.n || !link.live) { load(false); G.held = 0; G.busy = false; return; } } if (!G.go) { load(false); G.held = 0; G.busy = false; leave('スタートの合図が届きませんでした。'); return; } }
   load(false); G.held = 0; G.busy = false; G.mode = 'race'; G.pause = 0; G.black = 0; last = performance.now(); hud.start(G.race); hud.show(true); hud.el.classList.remove('end'); hud.el.classList.toggle('key', !matchMedia('(any-pointer:coarse)').matches); const c = COURSES.find((q) => q.key === o.key), e = $('capt'); e.textContent = ''; e.append(el('small', '', o.gp ? `第${o.gp}レース` : 'コース'), c.name, el('small', '', c.sub)); snd.play('win'); snd.rate = 1;
 }
@@ -131,14 +131,15 @@ addEventListener('pointerdown', skip); addEventListener('keydown', (e) => { if (
 // 点数と結果
 function result(again) {
   const R = G.race, over = R.over; if (!over) return; if (!again && !R.counted) { R.counted = true; const p = { ...G.pts }; over.forEach(([id], i) => { const k = 'p' + R.by.get(id).char; p[k] = (p[k] || 0) + POINT[i]; }); L.pts = p; if (L.solo || link.host) { L.racing = false; if (!L.solo) share(); } }
-  $('capt').textContent = ''; hud.el.classList.add('end'); const box = $('resBox'); box.innerHTML = ''; const end = L.gp === 3, m = R.mine, rk = over.findIndex((a) => a[0] === R.me) + 1, best = P.best[G.key]; let rec = false; if (!again && m.fin && (!best || m.fin < best)) { P.best[G.key] = m.fin; save(); G.rec = !!best; } rec = G.rec && !again;
+  $('capt').textContent = ''; hud.el.classList.add('end'); const box = $('resBox'); box.innerHTML = ''; const end = L.gp === 3, m = R.mine, rk = over.findIndex((a) => a[0] === R.me) + 1, best = P.best[G.key]; let rec = false; if (!again && m.fin && (!best || m.fin < best)) { P.best[G.key] = m.fin; save(); G.rec = !!best; } rec = G.rec && !again; if (!again && m.fin && !R.away) record(P.name, m.char, G.key, m.fin);
   const tot = [...R.bikes].sort((a, b) => (L.pts['p' + b.char] || 0) - (L.pts['p' + a.char] || 0)), champ = end ? tot[0] : R.by.get(over[0][0]), w = el('div', 'who'), q = el('div'); w.style.setProperty('--c', LOOK[champ.char].skin[1]); w.style.setProperty('--d', LOOK[champ.char].deep); q.append(el('b', '', (end ? '総合優勝　' : '1位　') + nm(champ)), G.word && again ? G.word : (G.word = end ? WORDS.champ[champ.char] : pick(WORDS.win[champ.char]))); w.append(face(champ.char, 'joy', 156), q);
-  box.append(el('h2', '', L.gp ? (end ? '3レースの けっか' : `第${L.gp}レース けっか`) : 'けっか'), w); const show = end ? tot.map((b) => [b.id]) : over; show.forEach(([id, t, real], i) => { const b = R.by.get(id), r = el('div', 'r' + (id === R.me ? ' me' : '')); r.style.animationDelay = (again ? 0 : i * 0.09) + 's'; const n = el('div', 'w', nm(b)); if (!b.cpu && nm(b) !== LOOK[b.char].name) n.append(el('i', '', LOOK[b.char].name)); const pt = L.pts['p' + b.char] || 0; r.append(el('div', 'n', String(i + 1)), face(b.char, i < 3 ? 'joy' : i === 6 ? 'cry' : 'n', 84), n); if (!end) r.append(el('div', 't', real ? fmt(t) : '—')); const oi = over.findIndex((a) => a[0] === id); r.append(el('div', 'p', L.gp || !L.solo ? `${pt}点` : `+${POINT[oi]}`)); box.append(r); });
+  box.append(el('h2', window.AORINGO ? 'k' : '', L.gp ? (end ? '3レースの けっか' : `第${L.gp}レース けっか`) : 'けっか'), w); if (window.AORINGO) { const b = el('button', 'sub rk', 'ランキング'); b.onclick = () => { snd.hit('tap'); showRank(); }; box.append(b); }
+  const show = end ? tot.map((b) => [b.id]) : over; show.forEach(([id, t, real], i) => { const b = R.by.get(id), r = el('div', 'r' + (id === R.me ? ' me' : '')); r.style.animationDelay = (again ? 0 : i * 0.09) + 's'; const n = el('div', 'w', nm(b)); if (!b.cpu && nm(b) !== LOOK[b.char].name) n.append(el('i', '', LOOK[b.char].name)); const pt = L.pts['p' + b.char] || 0; r.append(el('div', 'n', String(i + 1)), face(b.char, i < 3 ? 'joy' : i === 6 ? 'cry' : 'n', 84), n); if (!end) r.append(el('div', 't', real ? fmt(t) : '—')); const oi = over.findIndex((a) => a[0] === id); r.append(el('div', 'p', L.gp || !L.solo ? `${pt}点` : `+${POINT[oi]}`)); box.append(r); });
   if (!again) { hud.say(m.char, end && champ === m ? WORDS.champ[m.char] : rk === 1 ? pick(WORDS.win[m.char]) : rk === 7 ? WORDS.last[m.char] : WORDS.mid[m.char]); if (rk < 4) G.fx.show(12); if (end) { G.fx.show(16); G.fx.confetti(G.fx.at(m, 0, 1), 200); } }
-  if (rec) box.append(el('p', '', `このコースの 新記録！ ${fmt(m.fin)}`)); const row = el('div', 'row'); row.style.marginTop = '10px'; const mk = (c, t, f) => { const b = el('button', c, t); b.onclick = () => { snd.hit('tap'); f(); }; row.append(b); return b; };
+  if (rec) box.append(el('p', '', `このコースの 新記録！ ${fmt(m.fin)}`)); if (m.fin && !P.name && window.AORINGO) { const n = el('p', '', 'なまえを入れて走ると、タイムが ランキングに のります。'); n.style.fontSize = '12.5px'; box.append(n); } const row = el('div', 'row'); row.style.marginTop = '10px'; const mk = (c, t, f) => { const b = el('button', c, t); b.onclick = () => { snd.hit('tap'); f(); }; row.append(b); return b; };
   if (L.solo || link.host) { if (L.gp && !end) mk('main', 'つぎのレースへ', start); else { mk('sub', L.solo ? 'コースをえらぶ' : 'みんなで控え室へ', () => { if (!L.solo) link.send(['BACK']); toLobby(); }); mk('main', 'もう一回！', start); } } else { row.append(el('p', '', '部屋の親が、つぎを えらんでいます…')); mk('sub', '部屋を出る', () => leave()); } box.append(row); $('res').classList.add('on');
 }
-function toLobby() { $('res').classList.remove('on'); $('menu').classList.remove('on'); hud.show(false); G.pause = 0; L.gp = 0; if (link.host) { L.racing = false; link.busy = false; } else link.busy = false; snd.wind(0); snd.play('title'); G.net = false; if (!L.solo && !link.host) link.again(); G.mode = 'lobby'; lobby(); if (link.host) share(); setup([0, 1, 2, 3, 4, 5, 6].map((c) => ({ id: 'c' + c, char: c, name: '', cpu: true })), '', true, 1, null); G.T0 = performance.now(); }
+function toLobby() { if (window.AORINGO) window.AORINGO.close(); $('res').classList.remove('on'); $('menu').classList.remove('on'); hud.show(false); G.pause = 0; L.gp = 0; if (link.host) { L.racing = false; link.busy = false; } else link.busy = false; snd.wind(0); snd.play('title'); G.net = false; if (!L.solo && !link.host) link.again(); G.mode = 'lobby'; lobby(); if (link.host) share(); setup([0, 1, 2, 3, 4, 5, 6].map((c) => ({ id: 'c' + c, char: c, name: '', cpu: true })), '', true, 1, null); G.T0 = performance.now(); }
 
 // ---------- 画面 ----------
 function screen(k) { for (const s of ['title', 'join', 'lobby']) $(s).classList.toggle('on', s === k); if (k) { G.mode = k; hud.show(false); snd.wind(0); } }
@@ -170,6 +171,34 @@ function menu() { if (G.mode !== 'race' || $('res').classList.contains('on')) re
 function resume() { snd.low = 1; if (G.pause) { G.T0 += performance.now() - G.pause; G.pause = 0; } } $('bPause').onclick = menu;
 document.addEventListener('visibilitychange', () => { if (document.hidden) { if (G.mode === 'race' && L.solo && !G.pause && !G.race.mine.fin) menu(); } else { snd.start(); awake(); last = performance.now(); } }); let lock = null; async function awake() { try { if (navigator.wakeLock && !lock && G.mode !== 'title') { lock = await navigator.wakeLock.request('screen'); lock.addEventListener('release', () => { lock = null; }); } } catch (e) { lock = null; } }
 addEventListener('pointerup', () => snd.start(), { capture: true }); addEventListener('resize', resize);
+// ---------- 家族の順位表（コースごとの最速タイム。名前ごと） ----------
+// 記録は先にスマホの中に控えてから送る。送れなければ、送れるまで自動で送り直す。順位表の画面は、あおりんご共通の ranking.js
+// 時間はミリ秒。40秒より短い（いちばん短いコースを最高速で走り通しても約1分かかる）・20分より長い記録と、名前を入れていない時の記録は送らない（保存係も同じ範囲で受ける）
+const RANK = 'aobike_rank_v1', UNSENT = 'aobike_unsent_v1', T_MIN = 40000, T_MAX = 1200000;
+const listOf = (k) => { try { const a = JSON.parse(localStorage.getItem(k)); return Array.isArray(a) ? a.filter((r) => r && typeof r.name === 'string' && r.by && typeof r.by === 'object') : []; } catch (e) { return []; } }, keep = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* 保存できない設定 */ } };
+let rankBusy = false, rankAgain = false;
+function record(name, char, course, sec) {
+  const time = Math.round(sec * 1000); if (!name || !KEYS.includes(course) || !(time >= T_MIN && time <= T_MAX)) return;
+  const a = listOf(RANK), cur = a.find((r) => r.name === name), old = cur ? Number(cur.by[course]) || 0 : 0; if (old && old <= time) return;   // この名前の、このスマホでの最速より遅い時は送らない
+  if (cur) { cur.by[course] = time; cur.char = char; } else a.push({ name, char, by: { [course]: time } }); keep(RANK, a.slice(-30));
+  keep(UNSENT, [...listOf(UNSENT).filter((r) => !(r.name === name && r.course === course)), { name, char, course, time, by: { [course]: time } }].slice(-30)); sendScores();
+}
+async function sendScores() {
+  if (!API) return; if (rankBusy) { rankAgain = true; return; } rankBusy = true;
+  try {
+    for (const r of listOf(UNSENT)) {
+      const c = new AbortController(), t = setTimeout(() => c.abort(), 20000); let j;
+      try { j = await (await fetch(API, { method: 'POST', body: JSON.stringify({ op: 'score', name: r.name, char: r.char, course: r.course, time: r.time, v: VER }), signal: c.signal })).json(); } finally { clearTimeout(t); }
+      if (!j || !(Array.isArray(j.scores) || j.why === 'score')) throw new Error('bad answer');   // 受け付けられない記録は、送り直しても同じなので控えから外す
+      keep(UNSENT, listOf(UNSENT).filter((x) => !(x.name === r.name && x.course === r.course && x.time >= r.time)));
+    }
+  } catch (e) { /* 送れなかった記録は控えに残り、次の機会に送り直す */ }
+  rankBusy = false; if (rankAgain) { rankAgain = false; sendScores(); }
+}
+function showRank() { if (!window.AORINGO) return; sendScores(); window.AORINGO.open('bike', $('name').value.trim().slice(0, 8) || P.name, { tab: G.mode === 'title' ? KEYS[P.course] || KEYS[0] : G.key }); }
+const racing = () => G.mode === 'race' && !$('res').classList.contains('on');   // 走っている最中は、送り直しで通信をふやさない
+setInterval(() => { if (!document.hidden && !racing() && listOf(UNSENT).length) sendScores(); }, 20000); document.addEventListener('visibilitychange', () => { if (!document.hidden && !racing()) sendScores(); }); sendScores();
+$('bRank').onclick = () => { snd.start(); snd.hit('tap'); showRank(); }; if (!window.AORINGO) $('bRank').style.display = 'none';
 // 仲間のゲームへの入口
 for (const [d, n] of [['aoringo-hitofude', 'ひとふでナイト'], ['aoringo-tewake', 'てわけナイト'], ['aoringo-night-run', 'ナイトラン'], ['aoringo-jan', 'まーじゃんナイト'], ['aoringo-kakoi', 'かこいナイト'], ['aoringo-sugoroku', 'てつたびナイト']]) { const a = el('a', '', n); a.href = '../' + d + '/'; $('links').append(a); }
 // ---------- はじまり ----------

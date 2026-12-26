@@ -6,12 +6,12 @@
 <meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="apple-mobile-web-app-title" content="ダウンヒルナイト">
 <meta name="theme-color" content="#0b1026"><meta name="robots" content="noindex,nofollow">
-<link rel="apple-touch-icon" href="icon.png?v=5"><link rel="icon" href="icon.png?v=5"><link rel="manifest" href="app.webmanifest?v=5">
+<link rel="apple-touch-icon" href="icon.png?v=6"><link rel="icon" href="icon.png?v=6"><link rel="manifest" href="app.webmanifest?v=6">
 <title>あおりんご ダウンヒルナイト</title>
-<link rel="preload" href="moji.woff?v=5" as="font" type="font/woff" crossorigin>
+<link rel="preload" href="moji.woff?v=6" as="font" type="font/woff" crossorigin>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js"}}</script>
 <style>
-@font-face{font-family:"Kaisei Decol";src:url("moji.woff?v=5") format("woff");font-weight:100 900;font-display:swap}
+@font-face{font-family:"Kaisei Decol";src:url("moji.woff?v=6") format("woff");font-weight:100 900;font-display:swap}
 *{box-sizing:border-box}
 html,body{margin:0;height:100%;background:#0b1026;overflow:hidden;overscroll-behavior:none;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent;font-family:"Kaisei Decol","Hiragino Mincho ProN","Noto Serif JP",serif;font-weight:800;color:#fff;font-size:16px}
 #cv{position:fixed;inset:0;width:100%;height:100%;display:block}
@@ -69,6 +69,8 @@ input{font:inherit;font-size:19px;width:8.6em;padding:6px 8px;border-radius:10px
 /* 結果 */
 #res .pop{background:none}#res{background:linear-gradient(90deg,rgba(6,8,30,.25),rgba(6,8,30,.25));align-items:flex-end}
 #res .r{display:flex;align-items:center;gap:7px;background:rgba(10,14,46,.55);border-radius:12px;padding:0 10px 0 4px;margin-top:4px;text-align:left;animation:yk .3s both}#res .r canvas{width:42px;height:42px;flex:none}#res .r .n{width:1.7em;font-size:21px;color:#ffe27a;text-align:center}#res .r .w{flex:1;min-width:0;font-size:15.5px;line-height:1.2;overflow:hidden;white-space:nowrap}#res .r .w i{font-style:normal;font-size:11.5px;color:#b9bce6;display:block}#res .r .t{font-size:14px}#res .r .p{font-size:17px;color:#b8f27a;min-width:3.4em;text-align:right}#res .r.me{background:rgba(80,130,60,.75)}@keyframes yk{from{opacity:0;transform:translateX(-24px)}}
+#resBox{position:relative}#resBox .rk{position:absolute;right:9px;top:6px;font-size:12px;padding:5px 10px}
+#resBox h2.k{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(86px,1fr)}#resBox h2.k::before,#resBox h2.k::after{content:""}
 #res .who{display:flex;align-items:center;gap:6px;text-align:left}#res .who canvas{width:78px;height:78px;flex:none}#res .who div{flex:1;background:#fffdf5;color:#2a1f4a;border:3px solid var(--c);border-radius:16px;padding:6px 12px;font-size:15.5px;line-height:1.4}#res .who b{display:block;font-size:12.5px;color:var(--d)}
 #toast{position:fixed;left:50%;top:calc(54px + env(safe-area-inset-top));transform:translateX(-50%);z-index:45;background:#fffdf5;color:#2a1f4a;border-radius:999px;padding:8px 18px;font-size:14.5px;opacity:0;transition:opacity .25s;pointer-events:none;white-space:nowrap}#toast.on{opacity:1}
 #net{position:fixed;left:50%;bottom:calc(6px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:46;background:rgba(255,79,121,.92);border-radius:999px;padding:4px 14px;font-size:12.5px;display:none;white-space:nowrap;pointer-events:none}#net.on{display:block}#res.on~#net{display:none}
@@ -105,7 +107,7 @@ html.bigview,html.bigview body,html.bigview *{touch-action:manipulation!importan
   <div class="panel"><div class="row"><label for="name">なまえ</label><input id="name" maxlength="8" autocomplete="off" enterkeyhint="done" placeholder="8文字まで"></div><div class="chars" id="chars"></div><p class="perk" id="perk"></p></div>
   <p id="msg" role="status"></p>
   <div class="row"><button class="main" id="bNew">部屋をつくる</button><button class="main gold" id="bJoin">部屋にはいる</button></div>
-  <div class="row"><button class="sub" id="bSolo">ひとりで走る</button><button class="sub" id="bHow">あそびかた</button><button class="sub" id="bBgm">音楽</button><button class="sub" id="bFull">全画面</button></div>
+  <div class="row"><button class="sub" id="bSolo">ひとりで走る</button><button class="sub" id="bRank">ランキング</button><button class="sub" id="bHow">あそびかた</button><button class="sub" id="bBgm">音楽</button><button class="sub" id="bFull">全画面</button></div>
   <div class="links" id="links"></div>
 </section>
 <section id="join" class="screen">
@@ -126,6 +128,7 @@ html.bigview,html.bigview body,html.bigview *{touch-action:manipulation!importan
 <div id="toast" role="status"></div><div id="net"></div>
 <div id="load" class="on"><span id="loadT">じゅんび中…</span><i id="loadP"></i><small id="loadS"></small></div>
 <div id="bigbar" role="alert"><span>画面が大きくなっています</span><button type="button" id="bigFix">もとにもどす</button></div>
-<script type="module" src="js/main.js?v=5"></script>
+<script src="ranking.js?v=6"></script>
+<script type="module" src="js/main.js?v=6"></script>
 </body>
 </html>
