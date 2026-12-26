@@ -12,7 +12,7 @@ import { Sound } from './sound.js';
 import { WORDS } from './words.js';
 import { Link } from './net.js';
 import { put, KINDS } from './icons.js';
-const VER = 4, GAS = 'https://script.google.com/macros/s/AKfycbydI5kz65zIeh0NsNcD-XQcrNLDbUn9wQ1uHm9NKosDsTZLspyaE7i-RxrlHf4pDQhA0Q/exec', LOCAL = ['127.0.0.1', 'localhost'].includes(location.hostname), API = LOCAL ? '/api' : GAS;
+const VER = 5, GAS = 'https://script.google.com/macros/s/AKfycbydI5kz65zIeh0NsNcD-XQcrNLDbUn9wQ1uHm9NKosDsTZLspyaE7i-RxrlHf4pDQhA0Q/exec', LOCAL = ['127.0.0.1', 'localhost'].includes(location.hostname), API = LOCAL ? '/api' : GAS;
 const $ = (i) => document.getElementById(i), el = (t, c, x) => { const e = document.createElement(t); if (c) e.className = c; if (x != null) e.textContent = x; return e; }, pick = (l) => l[(Math.random() * l.length) | 0], nap = (ms) => new Promise((r) => setTimeout(r, ms));
 const POINT = [10, 8, 6, 5, 3, 2, 1], KEYS = COURSES.map((c) => c.key);
 // ---------- おぼえておく物 ----------
@@ -178,5 +178,31 @@ async function boot() {
 }
 // 手元の試験だけ：?n=なまえ&c=番号&auto=1 で、名前を入れて自動運転・速さを画面に出す
 if (LOCAL) { const q = new URLSearchParams(location.search); if (q.get('n')) { P.name = q.get('n').slice(0, 8); P.char = (q.get('c') | 0) % 7; } if (q.get('auto')) { const d = el('div'); d.style.cssText = 'position:fixed;left:4px;bottom:4px;z-index:99;font:12px monospace;background:#000a;padding:2px 6px;pointer-events:none'; document.body.append(d); setInterval(() => { if (G.mode === 'race' && G.race) G.race.pilot = true; const i = ren.info.render, p = link.peers.get('0'); if (p && p.pc && !p.up) p.pc.getStats().then((s) => { const c = new Map(), o = []; s.forEach((r) => c.set(r.id, r)); s.forEach((r) => { if (r.type === 'candidate-pair') { const l = c.get(r.localCandidateId) || {}, m = c.get(r.remoteCandidateId) || {}; o.push(`${l.candidateType}/${l.networkType || ''}>${m.candidateType} ${(m.address || '').slice(0, 12)} ${r.state} s${r.requestsSent} r${r.responsesReceived} q${r.requestsReceived}`); } }); G.pairs = o.join('\n'); }); d.style.whiteSpace = 'pre'; d.textContent = `${p && !p.up ? (G.pairs || '') + '\n' : ''}fps${Math.round(fps)} x${scale.toFixed(2)} ${ren.domElement.width}x${ren.domElement.height} draw${i.calls} tri${Math.round(i.triangles / 1000)}k ${p ? (link.slowTo('0') ? 'SLOW' : 'DIRECT') + ' rtt' + Math.round(link.rtt('0')) : ''}`; }, 500); } }
+// 画面が大きくなったまま戻らない時の守り。iPhone の Safari は「拡大しない」の指定を無視でき、いちど拡大すると読み直しても倍率が残る（別の宛先として開き直すと戻る）
+// 大きさは「枠の幅 ÷ 見えている幅」で見る（Safari の「文字を大きく」は枠ごと変わるので、ここには出ない）
+{
+  const vv = window.visualViewport, root = document.documentElement, zoomOf = () => vv && vv.width ? root.clientWidth / vv.width : 1, isBig = () => zoomOf() > 1.04;
+  const loose = LOCAL && /[?&]zoomok\b/.test(location.search);   // 手元の確認：わざと拡大できるようにして、戻り方を見る
+  if (loose) document.head.insertAdjacentHTML('beforeend', '<style>*{touch-action:auto!important}</style>');
+  // 1. つまんで拡大する動きを止める（大きくなってしまった後は、つまんで戻せるように通す）
+  for (const t of ['gesturestart', 'gesturechange']) document.addEventListener(t, e => { if (!loose && !isBig()) e.preventDefault(); }, { passive: false });
+  document.addEventListener('touchmove', e => { if (!loose && e.cancelable && e.touches.length > 1 && !isBig()) e.preventDefault(); }, { passive: false });
+  // 2. 大きくなっていたら、開き直して戻す（レースや部屋の途中は残せないので、題名の画面へ戻る）
+  const fix = () => { const q = new URLSearchParams(location.search); q.set('z', Date.now() % 100000); location.replace(location.pathname + '?' + q + location.hash); };
+  // 自動で戻すのは1分に2回まで（うまく戻らない端末で、開き直しを繰り返さないため。覚えられない端末では自動にしない）
+  const tried = () => { try { const a = (sessionStorage.getItem('aobike_zoom') || '').split(',').filter(t => t && Date.now() - t < 60000); if (a.length >= 2) return true; a.push(Date.now()); sessionStorage.setItem('aobike_zoom', a.join(',')); return false; } catch (e) { return true; } };
+  // 題名の画面は、失う物がないので自動で戻す（なまえを打っている間・あそびかたを開いている間は待つ）
+  const canAuto = () => G.mode === 'title' && document.activeElement !== $('name') && !document.querySelector('.pop.on');
+  $('bigFix').addEventListener('click', fix);
+  let timer = 0;
+  const check = () => {
+    const big = isBig(), bar = $('bigbar'); root.classList.toggle('bigview', big); bar.classList.toggle('on', big); clearTimeout(timer); if (!big) return;
+    bar.style.transform = `translate(${vv.offsetLeft}px,${vv.offsetTop}px) scale(${1 / zoomOf()})`;
+    timer = setTimeout(() => { if (isBig() && canAuto() && !tried()) fix(); }, 700);
+  };
+  if (vv) { vv.addEventListener('resize', check); vv.addEventListener('scroll', check); $('name').addEventListener('blur', check); check(); }
+  // 開き直した後：宛先の印を消す
+  if (/[?&]z=\d/.test(location.search)) { const q = new URLSearchParams(location.search); q.delete('z'); const s = q.toString(); history.replaceState(null, '', location.pathname + (s ? '?' + s : '') + location.hash); }
+}
 window.__g = { G, L, link, I, cam, ren, post, snd, P, start, begin, get fps() { return fps; }, get scale() { return scale; }, LOOK, press, useItem, resize };
 boot().catch((e) => { console.error(e); load(true, 'うまく始められませんでした。', 0, '電波のよい所で、開きなおしてください。'); });
